@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    
+    <!-- PWA Meta Etiketleri -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="MedSoru">
+    <meta name="theme-color" content="#2196F3">
+    <meta name="description" content="Tıp Fakültesi Sınav Soruları Paylaşım Platformu">
+    
+    <!-- Manifest -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    
+    <title>MedSoru - Tıp Soruları</title>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        :root {
+            --primary: #2196F3;
+            --primary-dark: #1976D2;
+            --accent: #00BCD4;
+            --success: #4CAF50;
+            --danger: #f44336;
+            --warning: #FF9800;
+            --bg: #f5f7fa;
+            --card: #ffffff;
+            --text: #2c3e50;
+            --text-light: #7f8c8d;
+            --border: #e1e8ed;
+            --safe-bottom: env(safe-area-inset-bottom, 10px);
+        }
+
+        body {
+            background: var(--bg);
+            min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
+            user-select: none;
+        }
+
+        /* Yükleme & Güncelleme Bildirimi */
+        .update-banner {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: var(--warning);
+            color: white;
+            padding: 12px 20px;
+            text-align: center;
+            z-index: 999;
+            display: none;
+            animation: slideDown 0.3s ease;
+        }
+
+        @keyframes slideDown {
+            from { transform: translateY(-100%); }
+            to { transform: translateY(0); }
+        }
+
+        .update-btn {
+            background: white;
+            color: var(--warning);
+            border: none;
+            padding: 6px 20px;
+            border-radius: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+
+        /* Yükleme Ekranı */
+        .loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+
+        .loader {
+            width: 50px;
+            height: 50px;
+            border: 5px solid var(--border);
+            border-top: 5px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Install Banner */
+        .install-banner {
+            position: fixed;
+            bottom: 70px;
+            left: 10px;
+            right: 10px;
+            background: white;
+            padding: 15px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+            z-index: 150;
+            display: none;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .install-icon {
+            font-size: 40px;
+        }
+
+        .install-text {
+            flex: 1;
+        }
+
+        .install-title {
+            font-weight: 600;
+            color: var(--text);
+            font-size: 15px;
+        }
+
+        .install-subtitle {
+            font-size: 12px;
+            color: var(--text-light);
+        }
+
+        .install-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .install-close {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            color: var(--text-light);
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            padding: 16px 20px;
+            color: white;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .logo span {
+            color: #FFD700;
+        }
+
+        .header-icons {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .icon-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .user-name {
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .logout-btn {
+            background: rgba(255,255,255,0.3);
+            border: none;
+            color: white;
+            padding: 6px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        /* Search Bar */
+        .search-container {
+            position: relative;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 45px 12px 18px;
+            border-radius: 25px;
+            border: none;
+            font-size: 15px;
+            background: rgba(255,255,255,0.95);
+            color: var(--text);
+            outline: none;
+        }
+
+        .search-btn {
+            position: absolute;
+            right: 5px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: var(--primary-dark);
+            border: none;
+            color: white;
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        /* Categories */
+        .categories {
+            padding: 15px 20px;
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .categories::-webkit-scrollbar {
+            display: none;
+        }
+
+        .category-chip {
+            padding: 8px 18px;
+            border-radius: 20px;
+            background: var(--card);
+            border: 2px solid var(--border);
+            color: var(--text);
+            white-space: nowrap;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+
+        .category-chip.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        /* Main Content */
+        .main-content {
+            padding: 0 20px 90px;
+        }
+
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text);
+            margin: 20px 0 15px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .result-count {
+            font-size: 13px;
+            color: var(--text-light);
+            font-weight: 400;
+        }
+
+        /* Question Card */
+        .question-card {
+            background: var(--card);
+            border-radius: 15px;
+            padding: 18px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            transition: all 0.3s;
+            border: 1px solid var(--border);
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .question-card:active {
+            transform: scale(0.98);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+
+        .uni-badge {
+            background: #E3F2FD;
+            color: var(--primary);
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .exam-type {
+            font-size: 12px;
+            color: var(--text-light);
+            font-weight: 500;
+            background: #f0f0f0;
+            padding: 3px 10px;
+            border-radius: 10px;
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 8px;
+            line-height: 1.4;
+        }
+
+        .card-description {
+            color: #7f8c8d;
+            font-size: 13px;
+            margin-bottom: 10px;
+        }
+
+        .card-meta {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            color: var(--text-light);
+        }
+
+        .card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 12px;
+            border-top: 1px solid var(--border);
+        }
+
+        .stats {
+            display: flex;
+            gap: 12px;
+        }
+
+        .stat {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 13px;
+            color: var(--text-light);
+        }
+
+        .download-btn {
+            background: var(--success);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .download-btn:active {
+            transform: scale(0.95);
+        }
+
+        .delete-btn {
+            background: var(--danger);
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-left: 5px;
+        }
+
+        /* Bottom Navigation */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--card);
+            display: flex;
+            justify-content: space-around;
+            padding: 8px 0 var(--safe-bottom);
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+            z-index: 100;
+        }
+
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+            color: var(--text-light);
+            transition: all 0.3s;
+            font-size: 11px;
+            border: none;
+            background: none;
+            padding: 5px 10px;
+            border-radius: 10px;
+        }
+
+        .nav-item.active {
+            color: var(--primary);
+        }
+
+        .nav-icon {
+            font-size: 22px;
+        }
+
+        /* FAB */
+        .fab {
+            position: fixed;
+            bottom: 80px;
+            right: 20px;
+            width: 56px;
+            height: 56px;
+            background: linear-gradient(135deg, var(--accent), var(--primary));
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 28px;
+            box-shadow: 0 4px 15px rgba(33, 150, 243, 0.4);
+            cursor: pointer;
+            transition: all 0.3s;
+            z-index: 90;
+            border: none;
+        }
+
+        .fab:active {
+            transform: scale(0.9);
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 200;
+            justify-content: center;
+            align-items: center;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 85vh;
+            overflow-y: auto;
+            margin: 20px;
+        }
+
+        .modal-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: var(--text);
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text);
+            margin-bottom: 5px;
+        }
+
+        .form-input, .form-select, .form-textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.3s;
+            background: white;
+            -webkit-appearance: none;
+        }
+
+        .form-input:focus, .form-select:focus, .form-textarea:focus {
+            border-color: var(--primary);
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 14px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+
+        .btn-secondary {
+            background: #95a5a6;
+        }
+
+        .file-upload-area {
+            border: 2px dashed var(--border);
+            border-radius: 15px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .file-upload-area.has-file {
+            border-color: var(--success);
+            background: #f0fff0;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 25px;
+            z-index: 300;
+            animation: slideUp 0.3s ease;
+            font-size: 14px;
+            white-space: nowrap;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateX(-50%) translateY(100px); opacity: 0; }
+            to { transform: translateX(-50%) translateY(0); opacity: 1; }
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-light);
+        }
+
+        .empty-state-icon {
+            font-size: 60px;
+            margin-bottom: 15px;
+        }
+
+        /* Auth Ekranları */
+        .auth-container {
+            max-width: 400px;
+            margin: 30px auto;
+            padding: 30px;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        .auth-title {
+            text-align: center;
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--text);
+            margin-bottom: 10px;
+        }
+
+        .auth-subtitle {
+            text-align: center;
+            color: var(--text-light);
+            margin-bottom: 25px;
+            font-size: 14px;
+        }
+
+        .auth-toggle {
+            text-align: center;
+            margin-top: 15px;
+            color: var(--primary);
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        /* Splash Screen */
+        .splash-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 0.5s;
+        }
+
+        .splash-logo {
+            font-size: 60px;
+            margin-bottom: 20px;
+        }
+
+        .splash-title {
+            font-size: 36px;
+            font-weight: 700;
+            color: white;
+        }
+
+        .splash-subtitle {
+            color: rgba(255,255,255,0.9);
+            font-size: 16px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Splash Screen -->
+    <div class="splash-screen" id="splashScreen">
+        <div class="splash-logo">🩺</div>
+        <div class="splash-title">Med<span style="color:#FFD700;">Soru</span></div>
+        <div class="splash-subtitle">Tıp Soruları Paylaşım Platformu</div>
+    </div>
+
+    <!-- Update Banner -->
+    <div class="update-banner" id="updateBanner">
+        Yeni sürüm mevcut! 
+        <button class="update-btn" onclick="updateApp()">Güncelle</button>
+    </div>
+
+    <!-- Install Banner -->
+    <div class="install-banner" id="installBanner">
+        <div class="install-icon">📲</div>
+        <div class="install-text">
+            <div class="install-title">Uygulamayı Yükle</div>
+            <div class="install-subtitle">Ana ekrana ekle, hızlı eriş</div>
+        </div>
+        <button class="install-btn" onclick="installApp()">Yükle</button>
+        <button class="install-close" onclick="closeInstallBanner()">✕</button>
+    </div>
+
+    <!-- Yükleme Ekranı -->
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loader"></div>
+        <p style="margin-top: 15px; color: var(--text-light);">MedSoru yükleniyor...</p>
+    </div>
+
+    <!-- Auth Container -->
+    <div id="authContainer" class="auth-container" style="display: none;">
+        <div class="auth-title">🩺 MedSoru</div>
+        <div class="auth-subtitle">Tıp Fakültesi Sınav Soruları</div>
+        <form id="authForm">
+            <div class="form-group">
+                <label class="form-label">Email</label>
+                <input type="email" class="form-input" id="authEmail" placeholder="ornek@email.com" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Şifre</label>
+                <input type="password" class="form-input" id="authPassword" placeholder="••••••" required minlength="6">
+            </div>
+            <div class="form-group" id="authNameGroup" style="display: none;">
+                <label class="form-label">Ad Soyad</label>
+                <input type="text" class="form-input" id="authName" placeholder="Adınız Soyadınız">
+            </div>
+            <button type="submit" class="btn-primary" id="authSubmitBtn">Giriş Yap</button>
+        </form>
+        <p class="auth-toggle" id="authToggle">
+            Hesabın yok mu? <strong>Kayıt Ol</strong>
+        </p>
+    </div>
+
+    <!-- Ana Uygulama -->
+    <div id="mainApp" style="display: none;">
+        <header class="header">
+            <div class="header-top">
+                <div class="logo">Med<span>Soru</span> 🩺</div>
+                <div class="header-icons">
+                    <span class="user-name" id="userNameDisplay"></span>
+                    <button class="logout-btn" onclick="logout()">Çıkış</button>
+                </div>
+            </div>
+            <div class="search-container">
+                <input type="text" class="search-input" id="searchInput" placeholder="Üniversite, ders veya komite ara...">
+                <button class="search-btn" onclick="searchQuestions()">🔍</button>
+            </div>
+        </header>
+
+        <div class="categories" id="categories">
+            <div class="category-chip active" onclick="filterByCategory('all')">Tümü</div>
+            <div class="category-chip" onclick="filterByCategory('Anatomi')">Anatomi</div>
+            <div class="category-chip" onclick="filterByCategory('Fizyoloji')">Fizyoloji</div>
+            <div class="category-chip" onclick="filterByCategory('Biyokimya')">Biyokimya</div>
+            <div class="category-chip" onclick="filterByCategory('Histoloji')">Histoloji</div>
+            <div class="category-chip" onclick="filterByCategory('Patoloji')">Patoloji</div>
+            <div class="category-chip" onclick="filterByCategory('Farmakoloji')">Farmakoloji</div>
+            <div class="category-chip" onclick="filterByCategory('Mikrobiyoloji')">Mikrobiyoloji</div>
+        </div>
+
+        <main class="main-content">
+            <div class="section-title">
+                📚 Soru Bankası
+                <span class="result-count" id="resultCount"></span>
+            </div>
+            <div id="questions-container"></div>
+        </main>
+
+        <button class="fab" onclick="openUploadModal()" title="Soru Yükle">+</button>
+
+        <nav class="bottom-nav">
+            <button class="nav-item active" onclick="loadAllQuestions()">
+                <span class="nav-icon">🏠</span>
+                Ana Sayfa
+            </button>
+            <button class="nav-item" onclick="filterByCategory('all')">
+                <span class="nav-icon">📋</span>
+                Kategoriler
+            </button>
+            <button class="nav-item" onclick="loadMyUploads()">
+                <span class="nav-icon">📤</span>
+                Yüklemelerim
+            </button>
+            <button class="nav-item">
+                <span class="nav-icon">⭐</span>
+                Favoriler
+            </button>
+        </nav>
+    </div>
+
+    <!-- Upload Modal -->
+    <div class="modal" id="uploadModal">
+        <div class="modal-content">
+            <h2 class="modal-title">📤 Soru Yükle</h2>
+            <form id="uploadForm">
+                <div class="form-group">
+                    <label class="form-label">Üniversite *</label>
+                    <input type="text" class="form-input" id="universityInput" placeholder="Örn: Hacettepe Üniversitesi" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Ders *</label>
+                    <select class="form-select" id="courseSelect" required>
+                        <option value="">Seçiniz...</option>
+                        <option>Anatomi</option>
+                        <option>Fizyoloji</option>
+                        <option>Biyokimya</option>
+                        <option>Histoloji ve Embriyoloji</option>
+                        <option>Patoloji</option>
+                        <option>Farmakoloji</option>
+                        <option>Mikrobiyoloji</option>
+                        <option>Diğer</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Sınav Türü *</label>
+                    <select class="form-select" id="examTypeSelect" required>
+                        <option value="">Seçiniz...</option>
+                        <option>Komite Sınavı</option>
+                        <option>Final Sınavı</option>
+                        <option>Bütünleme Sınavı</option>
+                        <option>Quiz</option>
+                        <option>Diğer</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Yıl *</label>
+                    <input type="number" class="form-input" id="yearInput" placeholder="Örn: 2024" min="2000" max="2030" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Başlık *</label>
+                    <input type="text" class="form-input" id="titleInput" placeholder="Örn: Komite 3 - Üst Ekstremite Soruları" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Açıklama</label>
+                    <textarea class="form-textarea" id="descriptionInput" placeholder="Sorular hakkında kısa bir açıklama..." rows="2"></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Dosya (PDF, Word, Resim)</label>
+                    <div class="file-upload-area" id="fileUploadArea" onclick="document.getElementById('fileInput').click()">
+                        <div class="file-upload-icon">📁</div>
+                        <p id="fileUploadText">Yüklemek için tıklayın</p>
+                        <small>PDF, DOC, DOCX, JPG, PNG - Max: 10MB</small>
+                        <input type="file" id="fileInput" style="display: none" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
+                    </div>
+                </div>
+                <div id="uploadProgress" style="display: none; margin-top: 10px;">
+                    <div style="background: #e0e0e0; border-radius: 10px; height: 8px;">
+                        <div id="progressBar" style="background: var(--success); height: 100%; border-radius: 10px; width: 0%; transition: width 0.3s;"></div>
+                    </div>
+                    <small id="progressText" style="color: var(--text-light);">Yükleniyor...</small>
+                </div>
+                <button type="submit" class="btn-primary" id="uploadSubmitBtn">🚀 Yükle</button>
+                <button type="button" class="btn-primary btn-secondary" onclick="closeUploadModal()">İptal</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // ============ FIREBASE KONFİGÜRASYONU ============
+        // 
+        // Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+import { getAnalytics } from "firebase/analytics";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyBX1Wk9iCCowu9tyJia82wj9dnJPmPBLos",
+  authDomain: "sorvia.firebaseapp.com",
+  projectId: "sorvia",
+  storageBucket: "sorvia.firebasestorage.app",
+  messagingSenderId: "255085470793",
+  appId: "1:255085470793:web:8f689a5eba7d07b0d28b98",
+  measurementId: "G-00KNJZ17HL"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
+
+        // ============ PWA DEĞİŞKENLERİ ============
+        let deferredPrompt;
+        let currentUser = null;
+        let selectedFile = null;
+        let currentFilter = 'all';
+
+        // ============ SERVICE WORKER KAYDI ============
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(reg => console.log('✅ Service Worker kaydedildi'))
+                    .catch(err => console.log('Service Worker hatası:', err));
+            });
+        }
+
+        // ============ PWA INSTALL ============
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            document.getElementById('installBanner').style.display = 'flex';
+        });
+
+        window.addEventListener('appinstalled', () => {
+            document.getElementById('installBanner').style.display = 'none';
+            showToast('✅ Uygulama başarıyla yüklendi!');
+        });
+
+        function installApp() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then(choiceResult => {
+                    if (choiceResult.outcome === 'accepted') {
+                        console.log('Kullanıcı yüklemeyi kabul etti');
+                    }
+                    deferredPrompt = null;
+                });
+            }
+            document.getElementById('installBanner').style.display = 'none';
+        }
+
+        function closeInstallBanner() {
+            document.getElementById('installBanner').style.display = 'none';
+        }
+
+        function updateApp() {
+            if (navigator.serviceWorker) {
+                navigator.serviceWorker.ready.then(reg => {
+                    reg.update();
+                });
+            }
+            document.getElementById('updateBanner').style.display = 'none';
+            window.location.reload();
+        }
+
+        // ============ SPLASH SCREEN ============
+        setTimeout(() => {
+            const splash = document.getElementById('splashScreen');
+            splash.style.opacity = '0';
+            setTimeout(() => splash.style.display = 'none', 500);
+        }, 2000);
+
+        // ============ AUTH İŞLEMLERİ ============
+        let isLoginMode = true;
+
+        auth.onAuthStateChanged((user) => {
+            document.getElementById('loadingScreen').style.display = 'none';
+            
+            if (user) {
+                currentUser = user;
+                document.getElementById('authContainer').style.display = 'none';
+                document.getElementById('mainApp').style.display = 'block';
+                document.getElementById('userNameDisplay').textContent = 
+                    user.displayName || user.email.split('@')[0];
+                loadAllQuestions();
+            } else {
+                currentUser = null;
+                document.getElementById('authContainer').style.display = 'block';
+                document.getElementById('mainApp').style.display = 'none';
+            }
+        });
+
+        document.getElementById('authToggle').addEventListener('click', function() {
+            isLoginMode = !isLoginMode;
+            updateAuthUI();
+        });
+
+        function updateAuthUI() {
+            if (isLoginMode) {
+                document.getElementById('authSubmitBtn').textContent = '🔑 Giriş Yap';
+                document.getElementById('authToggle').innerHTML = 'Hesabın yok mu? <strong>Kayıt Ol</strong>';
+                document.getElementById('authNameGroup').style.display = 'none';
+            } else {
+                document.getElementById('authSubmitBtn').textContent = '📝 Kayıt Ol';
+                document.getElementById('authToggle').innerHTML = 'Zaten hesabın var mı? <strong>Giriş Yap</strong>';
+                document.getElementById('authNameGroup').style.display = 'block';
+            }
+        }
+
+        document.getElementById('authForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const email = document.getElementById('authEmail').value;
+            const password = document.getElementById('authPassword').value;
+            const name = document.getElementById('authName').value;
+
+            try {
+                if (isLoginMode) {
+                    await auth.signInWithEmailAndPassword(email, password);
+                    showToast('✅ Başarıyla giriş yapıldı!');
+                } else {
+                    const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+                    await userCredential.user.updateProfile({ displayName: name });
+                    showToast('✅ Hesap oluşturuldu! Hoş geldin ' + name);
+                }
+            } catch (error) {
+                showToast('❌ ' + error.message);
+            }
+        });
+
+        function logout() {
+            auth.signOut();
+            showToast('👋 Çıkış yapıldı');
+        }
+
+        // ============ SORU YÜKLEME ============
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            selectedFile = e.target.files[0];
+            if (selectedFile) {
+                document.getElementById('fileUploadArea').classList.add('has-file');
+                document.getElementById('fileUploadText').textContent = '📄 ' + selectedFile.name;
+            }
+        });
+
+        function openUploadModal() {
+            if (!currentUser) {
+                showToast('⚠️ Önce giriş yapmalısınız!');
+                return;
+            }
+            document.getElementById('uploadModal').classList.add('active');
+        }
+
+        function closeUploadModal() {
+            document.getElementById('uploadModal').classList.remove('active');
+            document.getElementById('uploadForm').reset();
+            document.getElementById('fileUploadArea').classList.remove('has-file');
+            document.getElementById('fileUploadText').textContent = 'Yüklemek için tıklayın';
+            document.getElementById('uploadProgress').style.display = 'none';
+            selectedFile = null;
+        }
+
+        document.getElementById('uploadForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            if (!selectedFile) {
+                showToast('⚠️ Lütfen bir dosya seçin!');
+                return;
+            }
+
+            const uploadBtn = document.getElementById('uploadSubmitBtn');
+            uploadBtn.disabled = true;
+            uploadBtn.textContent = '⏳ Yükleniyor...';
+            
+            document.getElementById('uploadProgress').style.display = 'block';
+            const progressBar = document.getElementById('progressBar');
+            const progressText = document.getElementById('progressText');
+
+            try {
+                const fileName = Date.now() + '_' + selectedFile.name;
+                const storageRef = storage.ref('questions/' + fileName);
+                const uploadTask = storageRef.put(selectedFile);
+
+                uploadTask.on('state_changed',
+                    (snapshot) => {
+                        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                        progressBar.style.width = progress + '%';
+                        progressText.textContent = '%' + Math.round(progress);
+                    },
+                    (error) => { throw error; }
+                );
+
+                await uploadTask;
+                const downloadURL = await storageRef.getDownloadURL();
+
+                await db.collection('questions').add({
+                    university: document.getElementById('universityInput').value,
+                    course: document.getElementById('courseSelect').value,
+                    examType: document.getElementById('examTypeSelect').value,
+                    year: parseInt(document.getElementById('yearInput').value),
+                    title: document.getElementById('titleInput').value,
+                    description: document.getElementById('descriptionInput').value || '',
+                    fileURL: downloadURL,
+                    fileName: selectedFile.name,
+                    fileType: selectedFile.type,
+                    uploadedBy: currentUser.uid,
+                    uploaderName: currentUser.displayName || currentUser.email,
+                    uploadDate: firebase.firestore.FieldValue.serverTimestamp(),
+                    downloads: 0,
+                    rating: 0
+                });
+
+                showToast('✅ Soru başarıyla yüklendi!');
+                closeUploadModal();
+                loadAllQuestions();
+                
+            } catch (error) {
+                showToast('❌ Hata: ' + error.message);
+            } finally {
+                uploadBtn.disabled = false;
+                uploadBtn.textContent = '🚀 Yükle';
+                document.getElementById('uploadProgress').style.display = 'none';
+            }
+        });
+
+        // ============ SORULARI YÜKLEME ============
+        async function loadAllQuestions() {
+            const container = document.getElementById('questions-container');
+            container.innerHTML = '<div style="text-align:center; padding:20px;"><div class="loader"></div></div>';
+
+            try {
+                const snapshot = await db.collection('questions')
+                    .orderBy('uploadDate', 'desc')
+                    .limit(50)
+                    .get();
+
+                const questions = [];
+                snapshot.forEach(doc => {
+                    questions.push({ id: doc.id, ...doc.data() });
+                });
+
+                renderQuestions(questions);
+                document.getElementById('resultCount').textContent = questions.length + ' soru bulundu';
+                
+            } catch (error) {
+                container.innerHTML = `<div class="empty-state"><div class="empty-state-icon">⚠️</div><h3>Yükleme hatası</h3><p>${error.message}</p></div>`;
+            }
+        }
+
+        async function loadMyUploads() {
+            if (!currentUser) return;
+            const container = document.getElementById('questions-container');
+            container.innerHTML = '<div style="text-align:center; padding:20px;"><div class="loader"></div></div>';
+
+            try {
+                const snapshot = await db.collection('questions')
+                    .where('uploadedBy', '==', currentUser.uid)
+                    .orderBy('uploadDate', 'desc')
+                    .get();
+
+                const questions = [];
+                snapshot.forEach(doc => {
+                    questions.push({ id: doc.id, ...doc.data() });
+                });
+
+                renderQuestions(questions, true);
+                document.getElementById('resultCount').textContent = questions.length + ' yüklemeniz var';
+            } catch (error) {
+                console.error('Yüklemeler getirilemedi:', error);
+            }
+        }
+
+        function filterByCategory(category) {
+            currentFilter = category;
+            document.querySelectorAll('.category-chip').forEach(chip => {
+                chip.classList.remove('active');
+                if (chip.textContent === category || (category === 'all' && chip.textContent === 'Tümü')) {
+                    chip.classList.add('active');
+                }
+            });
+            loadAllQuestions();
+        }
+
+        async function searchQuestions() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
+            if (!searchTerm) { loadAllQuestions(); return; }
+
+            const container = document.getElementById('questions-container');
+            container.innerHTML = '<div style="text-align:center; padding:20px;"><div class="loader"></div></div>';
+
+            try {
+                const snapshot = await db.collection('questions').orderBy('university').get();
+                let questions = [];
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    if (
+                        data.university?.toLowerCase().includes(searchTerm) ||
+                        data.course?.toLowerCase().includes(searchTerm) ||
+                        data.title?.toLowerCase().includes(searchTerm) ||
+                        data.examType?.toLowerCase().includes(searchTerm)
+                    ) {
+                        questions.push({ id: doc.id, ...data });
+                    }
+                });
+
+                if (currentFilter !== 'all') {
+                    questions = questions.filter(q => q.course === currentFilter);
+                }
+
+                questions.sort((a, b) => (b.uploadDate?.seconds || 0) - (a.uploadDate?.seconds || 0));
+                renderQuestions(questions);
+                document.getElementById('resultCount').textContent = questions.length + ' sonuç bulundu';
+            } catch (error) {
+                console.error('Arama hatası:', error);
+            }
+        }
+
+        function renderQuestions(questions, showDelete = false) {
+            const container = document.getElementById('questions-container');
+            
+            if (questions.length === 0) {
+                container.innerHTML = `<div class="empty-state"><div class="empty-state-icon">📭</div><h3>Henüz soru yok</h3><p>İlk soruyu yükleyen sen ol!</p></div>`;
+                return;
+            }
+
+            container.innerHTML = questions.map(q => `
+                <div class="question-card">
+                    <div class="card-header">
+                        <span class="uni-badge">${q.university || 'Belirtilmemiş'}</span>
+                        <span class="exam-type">${q.examType || 'Sınav'}</span>
+                    </div>
+                    <h3 class="card-title">${q.title || 'Başlıksız'}</h3>
+                    ${q.description ? `<p class="card-description">${q.description}</p>` : ''}
+                    <div class="card-meta">
+                        <div class="meta-item"><span>📚</span> ${q.course || 'Genel'}</div>
+                        <div class="meta-item"><span>📅</span> ${q.year || 'Belirtilmemiş'}</div>
+                        <div class="meta-item"><span>👤</span> ${q.uploaderName || 'Anonim'}</div>
+                    </div>
+                    <div class="card-footer">
+                        <div class="stats">
+                            <div class="stat">⬇️ ${q.downloads || 0}</div>
+                            <div class="stat">📄 ${q.fileName || 'dosya'}</div>
+                        </div>
+                        <div>
+                            <button class="download-btn" onclick="downloadQuestion('${q.id}', '${q.fileURL}')">📥 İndir</button>
+                            ${showDelete ? `<button class="delete-btn" onclick="deleteQuestion('${q.id}')">🗑️</button>` : ''}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function downloadQuestion(id, fileURL) {
+            try {
+                await db.collection('questions').doc(id).update({
+                    downloads: firebase.firestore.FieldValue.increment(1)
+                });
+                window.open(fileURL, '_blank');
+                showToast('📥 İndirme başladı!');
+                setTimeout(() => loadAllQuestions(), 1000);
+            } catch (error) {
+                showToast('❌ İndirme hatası: ' + error.message);
+            }
+        }
+
+        async function deleteQuestion(id) {
+            if (!confirm('Bu soruyu silmek istediğinize emin misiniz?')) return;
+            try {
+                await db.collection('questions').doc(id).delete();
+                showToast('🗑️ Soru silindi');
+                loadMyUploads();
+            } catch (error) {
+                showToast('❌ Silme hatası: ' + error.message);
+            }
+        }
+
+        // ============ YARDIMCI FONKSİYONLAR ============
+        function showToast(message) {
+            const existingToast = document.querySelector('.toast');
+            if (existingToast) existingToast.remove();
+            
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        document.getElementById('uploadModal').addEventListener('click', function(e) {
+            if (e.target === this) closeUploadModal();
+        });
+
+        document.getElementById('searchInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') searchQuestions();
+        });
+
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', function() {
+                document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+                this.classList.add('active');
+            });
+        });
+
+        // Çevrimdışı durum kontrolü
+        window.addEventListener('online', () => showToast('🌐 Tekrar çevrimiçisiniz!'));
+        window.addEventListener('offline', () => showToast('📡 Çevrimdışısınız, bazı özellikler çalışmayabilir'));
+
+        console.log('🚀 MedSoru PWA hazır!');
+        console.log('📱 Ana ekrana eklenebilir');
+        console.log('⚠️ Firebase config bilgilerini güncellemeyi unutma!');
+        console.log('📋 manifest.json ve sw.js dosyalarını da oluştur');
+    </script>
+</body>
+</html>
